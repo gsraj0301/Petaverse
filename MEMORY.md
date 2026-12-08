@@ -106,6 +106,13 @@ and open questions. Read it before starting work; update it when a decision chan
 
 ---
 
+## Project Status
+
+- Status: complete/closed — no further work planned.
+- Published version: `1.1.0` on PyPI.
+- Repository: https://github.com/gsraj0301/Petaverse
+- Source branch: `main`.
+
 ## Open Questions
 
 - Exact decay rates and action deltas (currently v1 starting values in `SPEC.md`).
@@ -130,4 +137,4 @@ and open questions. Read it before starting work; update it when a decision chan
 | 2026-12-08 | v1.1 Checkpoint 1: extracted `_validate_name`; centralized CLI colour in `Renderer`; added aliases/help/rename; separated flavour RNG plumbing; 138 tests pass. |
 | 2026-12-08 | v1.1 Checkpoint 2: expanded events 13→37 with eligibility filters (`min_stats`/`max_stats`), bounded effects, species/flag biases, and expanded tests; 150 tests pass. |
 | 2026-12-08 | v1.1 Checkpoint 3: action stat-delta feedback; watch = one gameplay event + up to two flavour-only scene lines using the separate flavour RNG; 154 tests pass. |
-| 2026-12-08 | v1.1 Checkpoint 4: bumped to 1.1.0; updated SPEC/ARCHITECTURE/README/PHASES; built wheel + sdist; `twine check` and clean-install smoke test passed; no upload performed. |
+| 2026-12-08 | v1.1 Checkpoint 4: bumped to 1.1.0; updated SPEC/ARCHITECTURE/README/PHASES; built wheel + sdist; `twine check` and clean-install smoke test passed; `1.1.0` published to PyPI and source pushed to GitHub `main`. Project closed. |
