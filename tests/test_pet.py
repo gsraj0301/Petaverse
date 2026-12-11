@@ -142,6 +142,54 @@ class SerializationTests(unittest.TestCase):
             Pet.from_dict(["not", "a", "dict"])
 
 
+class MigrationTests(unittest.TestCase):
+    def test_v1_save_seeds_sick_from_health(self):
+        pet = Pet.from_dict(
+            {
+                "name": "Sicko",
+                "species": "cat",
+                "primary": "curious",
+                "health": 5,
+            }
+        )
+        self.assertEqual(pet.xp, 0)
+        self.assertTrue(pet.sick)
+        self.assertEqual(pet.journal, [])
+
+    def test_v1_save_healthy_stays_healthy(self):
+        pet = Pet.from_dict(
+            {
+                "name": "Sicko",
+                "species": "cat",
+                "primary": "curious",
+                "health": 100,
+            }
+        )
+        self.assertFalse(pet.sick)
+
+    def test_v2_save_round_trips(self):
+        pet = Pet(
+            name="Mochi",
+            species="kitsune",
+            primary="curious",
+            secondary="playful",
+            hunger=42,
+            xp=7,
+            sick=True,
+        )
+        restored = Pet.from_dict(pet.to_dict())
+        self.assertEqual(restored.to_dict(), pet.to_dict())
+
+    def test_journal_is_capped_on_load(self):
+        journal = [
+            {"at": f"t{i}", "kind": "k", "text": f"entry {i}"} for i in range(60)
+        ]
+        pet = Pet.from_dict({"name": "Mochi", "journal": journal})
+        self.assertEqual(len(pet.journal), 50)
+        self.assertEqual(pet.journal[0]["text"], "entry 10")
+        self.assertEqual(pet.journal[-1]["text"], "entry 59")
+
+
 class StatBoundaryTests(unittest.TestCase):
     def test_each_stat_clamps_at_both_ends(self):
         for stat in ("hunger", "happiness", "energy", "health"):

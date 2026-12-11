@@ -7,15 +7,21 @@ Adopt a companion, feed it, play with it, and let it sleep. Your pet is saved to
 in your user-data directory, so it is still there when you open your terminal again — even
 if that is days later.
 
-## What’s new in 1.1
+## What’s new in 1.3
 
-- **37 context-aware events** with stat-based eligibility, species hooks, and personality
-  biases.
-- A **colour-aware CLI** with menu shortcuts, in-game help, rename, and plain output when
-  colour is disabled or unavailable.
-- **Action feedback** showing stat changes after successful care actions.
-- **Watch scenes** with one real gameplay event plus a short flavour-only scene that never
-  changes stats.
+- **Playful mini-game** — pick one of three activities; your pet has hidden preferences
+  shaped by species, personality, quirks, and current needs.
+- **Coins and a shop** — earn coins from care, levels, story chapters, and mini-game rounds;
+  spend them on treats, a tonic, toys, a cosy bed, and cosmetics.
+- **Bond and notebook** — bond grows with care and play, changes how much help you get, and
+  the notebook records confirmed likes and dislikes.
+- **Timed sleep** — sleep lasts as long as your pet needs, advances in real time, and can be
+  cut short with an early wake (partial energy, grumpy mood).
+- **Story chapters** — five linear, state-triggered chapters with species-specific prose and
+  keepsakes.
+- **Progression and stakes** — XP, levels, life stages, sickness and recovery, and a capped
+  journal with a "while you were away" recap.
+- **37 context-aware events**, a colour-aware CLI, watch scenes, and a reusable library.
 
 ## Requirements
 
@@ -51,11 +57,21 @@ On first launch you adopt a pet:
 3. Optionally add a **secondary personality** with `y` — it applies at half strength.
 4. Give your companion a **name** (1–24 characters).
 
-Then use the on-screen menu to feed, play, sleep, check status, watch, or exit — by number
-or shortcut (`f`, `p`, `s`, `i`, `w`, `q`). Type `h` or `?` for help, and `r` to rename your
-companion. Successful actions show their stat changes, and `watch` shows one gameplay event
-plus a short flavour-only scene with no extra stat effects. There is one active pet per
-installation, saved after every action. To start over, launch with `--reset`.
+## What’s coming in 1.4 (design preview)
+
+A cozy visual pass: width-aware ASCII status cards with multi-line species portraits,
+a sectioned menu, and a semantic colour palette that is entirely optional. Terminal
+layout clamps to 60–92 columns so the companion looks good on narrow and wide terminals
+alike.
+
+Then use the on-screen menu to feed, play, sleep, rest, check status, watch, play the
+mini-game, shop, open your bag or notebook, wake your pet, or exit — by number or shortcut
+(`f`, `p`, `s`, `t`, `i`, `w`, `q`, `g`, `b`, `v`, `n`, `k`). Type `h` or `?` for help, and
+`r` to rename your companion. Successful actions show their stat changes, `rest` recovers
+health, and `watch` shows one gameplay event plus a short flavour-only scene. The status
+screen also shows level, life stage, XP, condition, coins, bond, and any active sleep. There
+is one active pet per installation, saved after every action. To start over, launch with
+`--reset`.
 
 ## Available species
 
@@ -82,23 +98,63 @@ one secondary personality at half strength:
 - **Loyal** — reacts positively when you return.
 - **Brave** — responds confidently to unexpected events.
 
+## Progression and wellbeing
+
+Your companion earns experience from care, which raises their level and life stage
+(baby → child → adult → elder). Stage needs both a level and a minimum age, so neglect
+won't rush growth.
+
+Health matters: if it drops too low, your pet becomes sick (shown in the status screen).
+Use `rest` to nurse them back to health — neglect is recoverable, never fatal.
+
+## Coins, bond, and the mini-game
+
+Care actions, level-ups, mini-game rounds, and story chapters earn coins. Spend them in the
+shop on treats, a tonic, activity toys, a cosy bed, or cosmetics. The mini-game offers three
+activities per round; your pet's hidden ranking turns your pick into a loved, liked, meh, or
+disliked outcome. Full payouts last for eight rounds per UTC day, then halve, so there is no
+reason to grind. Bond rises with play and care (with a daily cap), and a high bond reveals
+more useful hints. Confirmed preferences are collected in your notebook.
+
+## Sleep and story
+
+Sleep is timed: your pet stays asleep until a real wake time, recovering energy and getting
+hungry at half rate. Wake early for partial recovery at a happiness cost. Five linear story
+chapters unlock from level, stage, bond, and age — never by luck — and each chapter awards
+coins and a keepsake in the journal.
+
+While you're away, offline decay is applied once at startup and a short "while you were
+away" recap is shown. A capped journal remembers absences, illness, recovery, and story
+chapters.
+
 ## Use it as a library
 
 The game logic is a reusable library. You do not need the terminal interface to drive a pet.
 
 ```python
-from petaverse import Pet, feed, play, sleep
+from petaverse import (
+    Pet, feed, play, sleep,
+    can_play, offer, resolve,
+    buy, use_item,
+)
+import random
 
 pet = Pet(name="Mochi", species="cat", primary="playful", secondary="curious")
 print(pet.mood.value)
 print(feed(pet).message)
-print(play(pet).message)
 print(sleep(pet).message)
+
+rng = random.Random(7)
+activities = offer(pet, rng)
+if can_play(pet)[0]:
+    print(resolve(pet, activities[0], rng).message)
 ```
 
-The public API also exposes `Mood`, `Species`, `Personality`, `ActionResult`, `simulate`,
-`SimulationResult`, `load_pet`, `save_pet`, and `get_save_path`. Import any of them from
-`petaverse`.
+The public API also exposes `Mood`, `Species`, `Personality`, `ActionResult`, `rest`,
+`wake`, `simulate`, `SimulationResult`, `load_pet`, `save_pet`, `get_save_path`, the
+economy functions (`award_coins`, `can_afford`, `owns`, `buy`, `use_item`), mini-game
+functions (`can_play`, `offer`, `resolve`, `rank_activities`, `hint_for`), and story
+functions (`due_beat`, `advance`, `mark_read`). Import any of them from `petaverse`.
 
 Save and load explicitly when you want persistence:
 

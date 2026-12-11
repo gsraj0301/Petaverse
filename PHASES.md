@@ -1,13 +1,15 @@
 # Phases
 
-> Last updated: 2026-12-08
+> Last updated: 2026-12-11
 
-Development proceeds in seven milestones. Each milestone has a deliverable and an
+Development proceeds in milestones. Each milestone has a deliverable and an
 acceptance check, and the next milestone does not start until the current one is green.
 This keeps every layer understood and tested before more is added.
 
-**Current milestone:** v1.1 — Polish *(published as 1.1.0)*
-**Progress:** Milestones 1–6 complete; v1.0.0 and v1.1.0 published; v1.1 checkpoints 4 / 4 complete
+**Current milestone:** v1.3 — Playful *(1.3.0 release candidate)*
+**Progress:** Milestones 1–7 complete; v1.0.0 and v1.1.0 published; Phase 1 (v1.2.0) and
+Phase 2 sub-phases 2.0–2.7 complete; Milestone 10 (v1.4.0 design) complete; 297 tests
+passing; balance targets met
 
 ---
 
@@ -124,7 +126,7 @@ wheel `petaverse-0.1.0` verified in a clean venv.**
 
 ---
 
-## Milestone 7 — Publishing
+## Milestone 7 — Publishing ✅
 
 - [x] Verify the `petaverse` distribution name is available on PyPI and does not conflict
       with an existing package. *(Checked 2026-12-08: PyPI `404`, TestPyPI `404` — available.
@@ -137,14 +139,14 @@ wheel `petaverse-0.1.0` verified in a clean venv.**
       *(skipped; production was verified directly)*
 - [x] Upload to PyPI using a scoped API token or Trusted Publishing
       *(1.0.0 and 1.1.0 published 2026-12-08)*
-- [ ] Tag the release *(no git repository in this workspace)*
+- [ ] Tag the release *(pending user approval)*
 
 **Acceptance:** metadata is valid; wheel and sdist build; `twine check` passes; the wheel
 installs with zero runtime dependencies and README examples work. Final acceptance —
 `pip install petaverse` from PyPI — verified for 1.1.0.
 **Status:** PyPI publishing complete; TestPyPI and git tagging not used.
 
-**Deliverable:** version 1.0 published on PyPI.
+**Deliverable:** versions 1.0.0 and 1.1.0 published on PyPI.
 
 ---
 
@@ -162,3 +164,43 @@ installs with zero runtime dependencies and README examples work. Final acceptan
 installs in a clean venv with zero runtime dependencies; tests pass. Published to PyPI and
 verified with `pip install petaverse==1.1.0` in a clean venv.
 **Status:** complete and published.
+
+## Milestone 8 — Phase 1: Alive (v1.2.0)
+
+- [x] Save schema v2 + tested v1→v2 migration
+- [x] Progression: xp, derived level, derived stage (level + age floor)
+- [x] Stakes: stored `sick` latch with hysteresis, `rest` recovery action
+- [x] Memory: capped journal, deterministic "while you were away" recap
+- [x] CLI wiring, public API, version 1.2.0, docs
+
+**Deliverable:** a pet that grows, can fall ill and recover, and remembers your absences.
+**Status:** complete.
+
+## Milestone 9 — Phase 2: Playful (v1.3.0)
+
+- [x] 2.0 Save schema v3 + v1/v2 migrations; lazy deterministic quirks
+- [x] 2.1 Economy core: coins, `ITEMS`, care coins, level-up coins, inventory
+- [x] 2.2 Mini-game core: ranking, offer, hint, resolve, half payout, toys, shy quirk
+- [x] 2.3 Timed sleep rework: duration curve, early wake, offline completion, half hunger
+- [x] 2.4 Bond, notebook, hints, daily care caps and UTC resets
+- [x] 2.5 Story machinery: five state-gated beats, coins, keepsakes, tone variants
+- [x] 2.6 Balance sweep: deterministic 30-day casual/optimal/absent players; daily care XP
+      cap added so care actions cannot be farmed; targets met
+- [x] 2.7 CLI screens (game, shop, bag, notebook, wake, sleep status, chapters, bond);
+      public API exports; docs; version `1.3.0`; wheel/sdist build and `twine check`
+
+**Balance result:** casual reveals on day 20, optimal on day 14, optimal earns
+~236 coins/day, absent stays recoverable.
+**Deliverable:** a playful, economical, story-driven companion.
+**Status:** complete; 1.3.0 release candidate built and checked.
+
+## Milestone 10 — Phase 3: Design (v1.4.0)
+
+- [x] Cozy minimal ASCII theme: palette, width clamping (60–92 columns), box rules
+- [x] Multi-line species portraits with mood variants; single-line face fallback
+- [x] Width-aware status card, shop, notebook, mini-game, story, and adoption screens
+- [x] Presentation-only change: no game rules, balance, or save-schema changes
+- [x] 297 tests passing; balance targets still met
+- [x] Wheel/sdist build and `twine check`
+
+**Status:** complete; 1.4.0 release candidate ready.

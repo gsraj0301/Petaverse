@@ -6,6 +6,7 @@ import random
 from dataclasses import dataclass, field
 
 from . import content
+from . import progression
 from .pet import Pet
 
 
@@ -289,6 +290,7 @@ EVENTS: tuple[Event, ...] = (
 
 HOOK_BOOST = 3
 FLAG_BOOST = 3
+EVENT_XP = 1
 
 
 def weighted_events(pet: Pet) -> list[tuple[Event, int]]:
@@ -322,6 +324,7 @@ def apply_event(pet: Pet, event: Event) -> str:
         if stat in content.STATS:
             setattr(pet, stat, getattr(pet, stat) + delta)
     pet.clamp()
+    progression.award_xp(pet, EVENT_XP)
     return event.message.format(name=pet.name)
 
 

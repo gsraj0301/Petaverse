@@ -109,5 +109,37 @@ class SimulationTests(unittest.TestCase):
         )
 
 
-if __name__ == "__main__":
-    unittest.main()
+class JournalTests(unittest.TestCase):
+    def test_away_entry_is_written(self):
+        pet = pet_at(hunger=30, happiness=70, energy=70)
+        simulate(pet, BASE + timedelta(hours=5))
+        self.assertEqual(len(pet.journal), 1)
+        self.assertEqual(pet.journal[0]["kind"], "away")
+        self.assertIn("5.0 hours", pet.journal[0]["text"])
+
+    def test_journal_is_capped(self):
+        pet = pet_at(hunger=30, happiness=70, energy=70)
+        for i in range(60):
+            simulate(pet, BASE + timedelta(hours=i + 1))
+        self.assertEqual(len(pet.journal), 50)
+        self.assertTrue(all(entry["kind"] == "away" for entry in pet.journal))
+
+    def test_simulate_is_deterministic(self):
+        first = pet_at(hunger=95, health=25, happiness=70)
+        second = pet_at(hunger=95, health=25, happiness=70)
+        now = BASE + timedelta(hours=20)
+        a = simulate(first, now)
+        b = simulate(second, now)
+        self.assertEqual(a.messages, b.messages)
+        self.assertEqual(first.journal, second.journal)
+        self.assertTrue(first.sick)
+        self.assertIn("fell ill", " ".join(a.messages))
+
+    def test_sickness_onset_is_logged_without_phantom_recovery(self):
+        pet = pet_at(hunger=30, happiness=70, energy=70, health=10, sick=True)
+        result = simulate(pet, BASE + timedelta(hours=5))
+        self.assertTrue(pet.sick)
+        self.assertNotIn("feeling better", " ".join(result.messages))
+        kinds = [entry["kind"] for entry in pet.journal]
+        self.assertNotIn("recovered", kinds)
+

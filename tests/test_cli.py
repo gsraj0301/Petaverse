@@ -5,6 +5,7 @@ import os
 import random
 import unittest
 from contextlib import redirect_stdout
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 from petaverse import Pet
@@ -342,6 +343,87 @@ class RunLoopTests(unittest.TestCase):
                 output=lambda *args, **kwargs: None,
             )
         save.assert_called_once()
+
+
+class Phase2ScreenTests(unittest.TestCase):
+    def _run(self, pet, inputs):
+        outputs = []
+        iterator = iter(inputs)
+        with mock.patch.object(cli, "save_pet"):
+            cli.run_loop(
+                pet,
+                random.Random(0),
+                save_path="ignored.json",
+                renderer=cli.Renderer(False),
+                input_func=lambda prompt: next(iterator),
+                output=outputs.append,
+            )
+        return outputs
+
+    def test_status_shows_coins_bond_and_sleep(self):
+        pet = Pet(name="Mochi", coins=42, bond=7)
+        text = cli.render_status(pet)
+        self.assertIn("Coins", text)
+        self.assertIn("42", text)
+        self.assertIn("Bond", text)
+
+    def test_menu_lists_phase2_screens(self):
+        menu = cli.render_menu(cli.Renderer(False))
+        for label in ("Game", "Shop", "Bag", "Notebook", "Wake"):
+            self.assertIn(label, menu)
+
+    def test_notebook_lists_confirmed_likes(self):
+        pet = Pet(name="Mochi")
+        pet.notebook = {"counts": {"chase": {"positive": 2, "negative": 0}}}
+        text = cli.render_notebook(pet)
+        self.assertIn("Likes", text)
+        self.assertIn("Chase", text)
+
+    def test_shop_render_lists_every_item(self):
+        text = cli.render_shop(Pet(name="Mochi", coins=100))
+        self.assertIn("Treat", text)
+        self.assertIn("Cosy Bed", text)
+        self.assertIn("100", text)
+
+    def test_empty_bag_message(self):
+        self.assertIn("empty", cli.render_inventory(Pet(name="Mochi")))
+
+    def test_minigame_flow_from_menu(self):
+        pet = Pet(name="Mochi", energy=100)
+        pet.story = {"beat": 5, "flags": {}}
+        outputs = self._run(pet, ["g", "1", "6"])
+        self.assertTrue(any("played" in out for out in outputs))
+        self.assertLess(pet.energy, 100)
+
+    def test_shop_purchase_from_menu(self):
+        pet = Pet(name="Mochi", coins=100)
+        pet.story = {"beat": 5, "flags": {}}
+        self._run(pet, ["b", "1", "0", "6"])
+        self.assertEqual(pet.inventory.get("treat"), 1)
+        self.assertEqual(pet.coins, 88)
+
+    def test_inventory_use_from_menu(self):
+        pet = Pet(name="Mochi", hunger=80, inventory={"treat": 1})
+        pet.story = {"beat": 5, "flags": {}}
+        self._run(pet, ["v", "1", "6"])
+        self.assertEqual(pet.hunger, 65)
+        self.assertNotIn("treat", pet.inventory)
+
+    def test_wake_ends_sleep_from_menu(self):
+        now = datetime.now(timezone.utc)
+        pet = Pet(
+            name="Mochi",
+            sleep={
+                "until": (now + timedelta(minutes=60)).isoformat(),
+                "started": now.isoformat(),
+                "start_energy": 40,
+                "start_hunger": 30,
+            },
+        )
+        pet.story = {"beat": 5, "flags": {}}
+        outputs = self._run(pet, ["k", "6"])
+        self.assertIsNone(pet.sleep.get("until"))
+        self.assertTrue(any("grumpy" in out for out in outputs))
 
 
 if __name__ == "__main__":

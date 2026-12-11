@@ -1,6 +1,6 @@
 # Architecture
 
-> Last updated: 2026-12-08
+> Last updated: 2026-12-11
 
 ## Overview
 
@@ -14,10 +14,11 @@ Both consumers use the *same* game logic. The terminal interface is a thin prese
 layer on top of a reusable library, so the pet can be created, fed, and inspected without
 ever opening a menu.
 
-Version 1.1 ships exactly four original companion species (Cat, Dog, Parrot, Kitsune),
-ten personality traits, 37 context-aware events, persistent JSON saves, offline time
-simulation, and a colour-aware CLI with shortcuts, rename, action feedback, and
-flavour-only watch scenes.
+Version 1.3 ships exactly four original companion species (Cat, Dog, Parrot, Kitsune),
+ten personality traits, 37 context-aware events, experience/levels/stages, sickness and
+recovery, a capped journal, a coin economy with a shop, a hidden-preference mini-game,
+bond and a notebook, timed sleep with early wake, linear story chapters, persistent JSON
+saves, offline time simulation, and a colour-aware CLI.
 
 ---
 
@@ -37,6 +38,10 @@ flowchart TD
         actions["actions.py"]
         sim["simulation.py"]
         events["events.py"]
+        progression["progression.py"]
+        economy["economy.py"]
+        minigame["minigame.py"]
+        story["story.py"]
     end
 
     subgraph CONTENT["Content (data) layer"]
@@ -53,15 +58,32 @@ flowchart TD
     cli --> actions
     cli --> sim
     cli --> events
+    cli --> progression
+    cli --> economy
+    cli --> minigame
+    cli --> story
     cli --> storage
     main --> cli
 
     actions --> pet
     actions --> content
+    actions --> progression
+    actions --> economy
+    actions --> minigame
     sim --> pet
     sim --> content
     events --> pet
     events --> content
+    events --> progression
+    minigame --> pet
+    minigame --> content
+    minigame --> economy
+    minigame --> progression
+    story --> pet
+    story --> content
+    story --> economy
+    progression --> content
+    economy --> content
 
     pet --> content
     storage --> pet
@@ -70,9 +92,10 @@ flowchart TD
     storage --> DISK
 ```
 
-**The one hard rule:** game logic (`pet`, `actions`, `simulation`, `events`) must **never**
-import `cli` or `storage`. That is what makes the package a library rather than a game that
-happens to have importable files.
+**The one hard rule:** game logic (`pet`, `actions`, `simulation`, `events`,
+`progression`, `economy`, `minigame`, `story`) must **never** import `cli` or `storage`.
+That is what makes the package a library rather than a game that happens to have importable
+files.
 
 ---
 
@@ -88,23 +111,26 @@ happens to have importable files.
 ### `content.py`
 - **Purpose:** all static game content as data — the species and personality registries.
 - **Contains:** `SpeciesProfile` and `PersonalityProfile` frozen dataclasses, the
-  `SPECIES` and `PERSONALITIES` dicts, mood faces, movement/ flavour text, species behaviour
-  hooks, and the `compose(primary, secondary)` function.
+  `SPECIES` and `PERSONALITIES` dicts, mood faces, movement/flavour text, species behaviour
+  hooks, multi-line species portraits, `compose(primary, secondary)`, activity-ranking
+  tables, the `ITEMS` shop registry, all balance constants, and story beat text.
 - **Depends on:** stdlib only.
 - **Why it exists:** adding a species or personality becomes a *data edit in one file*,
   not a code change spread across five modules.
 
 ### `actions.py`
 - **Purpose:** the player actions and their balancing rules.
-- **Contains:** `feed(pet)`, `play(pet)`, `sleep(pet)`, and the `ActionResult` dataclass.
-  Reads composed modifiers from `pet.effect()`.
-- **Depends on:** `pet`, `content`.
+- **Contains:** `feed(pet)`, `play(pet)`, `sleep(pet)`, `wake(pet)`, `rest(pet)`,
+  `refresh_sleep(pet)`, `is_asleep(pet)`, `sleep_remaining_minutes(pet)`, and the
+  `ActionResult` dataclass. Handles the timed-sleep model and the per-day care XP/bond
+  caps. Reads composed modifiers from `pet.effect()`.
+- **Depends on:** `pet`, `content`, `economy`, `progression`, `minigame`.
 
 ### `simulation.py`
 - **Purpose:** time-based changes that happen while the app is closed.
-- **Contains:** `simulate(pet, now)` — a deterministic function that mutates the pet based
-  on elapsed time and returns a `SimulationResult` summary. `now` is injected so tests are
-  deterministic.
+- **Contains:** `simulate(pet, now)` — a deterministic function that splits elapsed time
+  into awake and asleep segments, applies decay/recovery, and returns a `SimulationResult`
+  summary. `now` is injected so tests are deterministic.
 - **Depends on:** `pet`, `content`.
 
 ### `events.py`
@@ -114,6 +140,40 @@ happens to have importable files.
   hooks: `aloof`, `return_greeting`, `mimic`, `trick`.
 - **Depends on:** `pet`, `content`.
 
+### `progression.py`
+- **Purpose:** experience, level, and stage progression.
+- **Contains:** `award_xp(pet, amount)` plus the pure `level_for_xp` and `stage_for`
+  helpers (kept in `content.py` alongside `compose`).
+- **Depends on:** `content` only (mutates `pet` by attribute; imports neither `pet`,
+  `cli`, nor `storage`).
+
+### `progression.py`
+- **Purpose:** experience, level, and stage progression.
+- **Contains:** `award_xp(pet, amount)` plus the pure `level_for_xp` and `stage_for`
+  helpers (kept in `content.py` alongside `compose`). Level-ups also award coins.
+- **Depends on:** `content` only (mutates `pet` by attribute; imports neither `pet`,
+  `cli`, nor `storage`).
+
+### `economy.py`
+- **Purpose:** the coin economy and item shop.
+- **Contains:** `award_coins`, `can_afford`, `owns`, `buy`, `use_item`, and the
+  `EconomyResult` dataclass. Items live in `content.ITEMS`; permanent effects are read by
+  actions/minigame.
+- **Depends on:** `content` only (uses the pet by duck typing).
+
+### `minigame.py`
+- **Purpose:** the "pick the activity" hidden-preference game.
+- **Contains:** `rank_activities`, `nature_rank`, `offer`, `hint_for`, `can_play`, and
+  `resolve` returning a `RoundResult`. Handles gates, daily round counting and half payout,
+  toy bonuses, notebook counting, and the shy ambiguous quirk.
+- **Depends on:** `pet`, `content`, `economy`, `progression`.
+
+### `story.py`
+- **Purpose:** linear, state-triggered story chapters.
+- **Contains:** `due_beat(pet)`, `advance(pet, now, rng)` (journal entry, chapter coins,
+  keepsake), and `mark_read(pet, beat)`. Triggered by state, never by luck.
+- **Depends on:** `pet`, `content`, `economy`.
+
 ### `storage.py`
 - **Purpose:** persist the pet to disk and recover safely.
 - **Contains:** `get_save_path()`, `save_pet(pet)`, `load_pet()`, atomic writes via a
@@ -122,9 +182,11 @@ happens to have importable files.
 
 ### `cli.py`
 - **Purpose:** the interactive terminal experience and orchestration.
-- **Contains:** `main()`, the menu loop, ASCII rendering, status screen, input parsing and
-  shortcuts, colour handling, rename, action feedback, random-event presentation, and
-  flavour-only watch scenes. Cosmetic randomness uses a separate RNG stream.
+- **Contains:** `main()`, the menu loop, cozy ASCII status cards, input parsing and
+  shortcuts, colour handling, rename, action feedback, random-event presentation,
+  flavour-only watch scenes, shop, inventory, notebook, mini-game round screen, sleep/wake
+  status, and story chapter display. `theme.py` holds the palette, terminal-width clamping,
+  and ASCII box/layout helpers; cosmetic randomness uses a separate RNG stream.
 - **Depends on:** everything above. It contains **no game rules** — only presentation and
   orchestration.
 
@@ -133,8 +195,9 @@ happens to have importable files.
 
 ### `__init__.py`
 - **Purpose:** the public library surface and `__version__`. Exports `Pet`, `Mood`,
-  `Personality`, `Species`, `ActionResult`, `feed`, `play`, `sleep`, `simulate`,
-  `load_pet`, `save_pet`, `get_save_path`.
+  `Personality`, `Species`, `ActionResult`, `feed`, `play`, `sleep`, `wake`, `simulate`,
+  `load_pet`, `save_pet`, `get_save_path`, the economy/minigame/story public functions, and
+  the module handles `content`, `economy`, `minigame`, and `story`.
 
 ---
 
@@ -143,9 +206,10 @@ happens to have importable files.
 ### Startup
 1. `load_pet()` reads `<user-data-dir>/petaverse/pet.json`.
 2. Missing file → begin adoption. Corrupt file → back it up, begin adoption.
-3. `simulate(pet, now)` applies offline decay.
-4. Save the updated pet.
-5. `cli` renders the main screen.
+3. `simulate(pet, now)` applies offline decay and resolves any completed sleep.
+4. A due story beat is advanced and displayed; the "while you were away" recap is shown.
+5. Save the updated pet.
+6. `cli` renders the main screen.
 
 ### Player action
 1. CLI reads and validates a menu choice.
@@ -154,6 +218,25 @@ happens to have importable files.
    `interactions` and `last_updated`, and returns an `ActionResult`.
 4. CLI may draw from `events.pick_event(pet, rng)` and render the result.
 5. `save_pet(pet)` persists immediately.
+
+### Mini-game round
+1. CLI checks `minigame.can_play(pet, now)` and renders a bond-band hint.
+2. CLI draws three activities with `minigame.offer(pet, rng)`.
+3. The player picks one; `minigame.resolve` ranks it and applies outcome deltas, coins, XP,
+   bond, and notebook counting.
+4. `save_pet(pet)` persists immediately.
+
+### Shop and inventory
+1. CLI renders items from `content.ITEMS`; purchases go through `economy.buy`.
+2. Consumables are used through `economy.use_item`; permanent/cosmetic items are passive.
+3. `save_pet(pet)` persists immediately.
+
+### Sleep and story
+1. `actions.sleep` stores `until/started/start_energy/start_hunger`; the CLI shows remaining
+   time and offers early `wake`.
+2. `simulation.simulate` and `refresh_sleep` resolve sleep absolutely from the window.
+3. `story.advance` writes a chapter to the journal, awards coins and a keepsake, and is
+   triggered by level/stage/bond/age, never by luck.
 
 ### Watch
 1. CLI draws exactly one gameplay event with `events.pick_event(pet, rng)` and applies it.
@@ -219,6 +302,11 @@ descriptions, faces, flavour text, and any future assets before a public release
 | Data-driven `content.py` | Add species/personality by editing one table | Per-combination subclasses (rejected: explosion) |
 | Species = flavour + event hooks, personality = stat modifiers | Meaningful variety without combinatorial balancing | Species stat bonuses (rejected for v1) |
 | Derived `mood` (not stored) | Cannot drift out of sync with stats | Stored mood (rejected: inconsistent) |
+| Daily caps on rounds, care XP, and care bond | Prevents farming while keeping actions simple | Per-action cooldowns (rejected: fiddly) |
+| Hidden preference ranking is derived, quirks are stored | State bends preferences without storing derived data | Stored ranking (rejected: drifts) |
+| Timed sleep from an absolute `until` | Offline and in-session sleep share one model | Instant energy sleep (rejected: no stakes) |
+| Story gated by state, variants by RNG | Chapters always progress; flavour stays fresh | Luck-based chapters (rejected: unfair) |
+| `tools/balance.py` excluded from the wheel | Balance sweeps stay dev-only | Ship the harness (rejected: bloat) |
 | Deterministic `simulate(pet, now)` | Deterministic tests, no sleeping | Reading system clock inside (rejected: flaky) |
 | Injected `random.Random` | Seeded, reproducible event tests | Module-global `random` (rejected: untestable) |
 | Atomic save (temp + `os.replace`) | Survives crashes mid-write | Direct write (rejected: corruption risk) |
@@ -246,12 +334,17 @@ petaverse/
 │       ├── __init__.py      # public API + __version__
 │       ├── __main__.py      # python -m petaverse
 │       ├── pet.py           # Pet model, Mood, invariants
-│       ├── content.py       # species + personality registries, compose()
-│       ├── actions.py       # feed / play / sleep, ActionResult
-│       ├── simulation.py    # offline decay, simulate(pet, now)
+│       ├── content.py       # registries, compose(), constants, items, story text
+│       ├── actions.py       # feed / play / rest / sleep / wake, ActionResult
+│       ├── simulation.py    # offline + asleep decay, simulate(pet, now)
 │       ├── events.py        # random events, species hooks
+│       ├── progression.py   # award_xp, level/stage helpers
+│       ├── economy.py       # coins, shop, item use
+│       ├── minigame.py      # activity ranking, offer, hint, resolve
+│       ├── story.py         # due_beat, advance, mark_read
 │       ├── storage.py       # save/load, paths, atomic write, recovery
 │       └── cli.py           # terminal interface, main()
+│       └── theme.py         # colour palette, width, ASCII layout helpers
 ├── tests/
 │   ├── test_pet.py
 │   ├── test_content.py
@@ -260,8 +353,18 @@ petaverse/
 │   ├── test_events.py
 │   ├── test_storage.py
 │   ├── test_cli.py
+│   ├── test_progression.py
+│   ├── test_stakes.py
+│   ├── test_economy.py
+│   ├── test_minigame.py
+│   ├── test_sleep.py
+│   ├── test_bond.py
+│   ├── test_story.py
 │   ├── test_architecture.py
 │   └── test_public_api.py
+│   ├── test_ui.py
+├── tools/
+│   └── balance.py           # dev-only 30-day balance sweep (not shipped)
 ├── ARCHITECTURE.md
 ├── SPEC.md
 ├── PHASES.md

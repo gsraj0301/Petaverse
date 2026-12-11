@@ -10,8 +10,12 @@ SIBLINGS = {
     "content",
     "pet",
     "actions",
+    "progression",
     "simulation",
     "events",
+    "economy",
+    "minigame",
+    "story",
     "storage",
     "cli",
 }
@@ -19,9 +23,13 @@ SIBLINGS = {
 ALLOWED = {
     "content": set(),
     "pet": {"content"},
-    "actions": {"pet", "content"},
+    "actions": {"pet", "content", "progression", "economy", "minigame"},
+    "progression": {"content"},
     "simulation": {"pet", "content"},
-    "events": {"pet", "content"},
+    "events": {"pet", "content", "progression"},
+    "economy": {"content"},
+    "minigame": {"content", "pet", "economy", "progression"},
+    "story": {"content", "pet", "economy"},
     "storage": {"pet", "content"},
     "cli": SIBLINGS,
 }
@@ -53,7 +61,7 @@ class DependencyTests(unittest.TestCase):
         self.assertEqual(sibling_imports("content"), set())
 
     def test_game_logic_never_imports_cli_or_storage(self):
-        for module in ("pet", "actions", "simulation", "events"):
+        for module in ("pet", "actions", "progression", "simulation", "events", "economy", "minigame", "story"):
             with self.subTest(module=module):
                 imports = sibling_imports(module)
                 self.assertNotIn("cli", imports)
